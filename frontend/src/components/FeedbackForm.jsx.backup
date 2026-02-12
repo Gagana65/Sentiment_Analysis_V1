@@ -1,0 +1,276 @@
+import { useState } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { Send, MessageSquare, Sparkles, Loader2, ChevronRight, ChevronLeft, GraduationCap, Heart, Target, Smile, Meh, Frown } from 'lucide-react'
+import axios from 'axios'
+
+function FeedbackForm({ onResults, isLoading, setIsLoading }) {
+  const [currentStep, setCurrentStep] = useState(1)
+  const [formData, setFormData] = useState({
+    // Step 1: Basic Info
+    studentName: '',
+    academicYear: '',
+    major: '',
+    
+    // Step 2: Academic Feelings
+    academicStress: 5,
+    studyMotivation: 5,
+    academicConfidence: 5,
+    
+    // Step 3: Career & Future
+    careerClarity: 5,
+    futureAnxiety: 5,
+    interests: '',
+    
+    // Step 4: Mental Wellbeing
+    overallMood: 5,
+    sleepQuality: 5,
+    socialConnection: 5,
+    
+    // Step 5: Detailed Feedback
+    detailedFeedback: '',
+    specificConcerns: [],
+    supportNeeded: []
+  })
+  
+  const [error, setError] = useState(null)
+  const [charCount, setCharCount] = useState(0)
+
+  const handleTextChange = (e) => {
+    const text = e.target.value
+    setFormData({ ...formData, detailedFeedback: text })
+    setCharCount(text.length)
+  }
+  
+  const handleInputChange = (field, value) => {
+    setFormData({ ...formData, [field]: value })
+  }
+  
+  const handleMultiSelect = (field, value) => {
+    const current = formData[field]
+    if (current.includes(value)) {
+      setFormData({ ...formData, [field]: current.filter(v => v !== value) })
+    } else {
+      setFormData({ ...formData, [field]: [...current, value] })
+    }
+  }
+
+  const generateComprehensiveFeedback = () => {
+    // Compile all responses into a comprehensive text for analysis
+    let feedbackText = `${formData.detailedFeedback}\n\n`;
+    
+    // Add context from ratings
+    feedbackText += `Academic Context: `;
+    if (formData.academicStress > 7) feedbackText += `I'm feeling very stressed about my studies. `;
+    if (formData.studyMotivation < 4) feedbackText += `I'm struggling with motivation. `;
+    if (formData.academicConfidence < 4) feedbackText += `I lack confidence in my academic abilities. `;
+    
+    feedbackText += `Career thoughts: `;
+    if (formData.careerClarity < 4) feedbackText += `I'm confused about my career path. `;
+    if (formData.futureAnxiety > 7) feedbackText += `I feel anxious about my future. `;
+    
+    feedbackText += `Mental wellbeing: `;
+    if (formData.overallMood < 4) feedbackText += `My mood has been low recently. `;
+    if (formData.sleepQuality < 4) feedbackText += `I haven't been sleeping well. `;
+    if (formData.socialConnection < 4) feedbackText += `I feel isolated and disconnected. `;
+    
+    if (formData.specificConcerns.length > 0) {
+      feedbackText += `My concerns include: ${formData.specificConcerns.join(', ')}. `;
+    }
+    
+    return feedbackText.trim();
+  }
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    setError(null)
+
+    // Validation
+    if (formData.detailedFeedback.trim().length < 10) {
+      setError('Please write at least 10 characters in your detailed feedback.')
+      return
+    }
+
+    setIsLoading(true)
+
+    try {
+      const comprehensiveFeedback = generateComprehensiveFeedback();
+      
+      const response = await axios.post('http://localhost:8000/api/submit_feedback', {
+        text: comprehensiveFeedback,
+        interests: formData.interests || null
+      })
+
+      onResults(response.data)
+    } catch (err) {
+      console.error('Error:', err)
+      setError(
+        err.response?.data?.detail || 
+        'Failed to analyze feedback. Please make sure the backend server is running.'
+      )
+    } finally {
+      setIsLoading(false)
+    }
+  }
+  
+  const nextStep = () => {
+    if (currentStep < 5) setCurrentStep(currentStep + 1)
+  }
+  
+  const prevStep = () => {
+    if (currentStep > 1) setCurrentStep(currentStep - 1)
+  }
+  
+  const canProceed = () => {
+    switch(currentStep) {
+      case 1:
+        return formData.academicYear && formData.major
+      case 5:
+        return formData.detailedFeedback.trim().length >= 10
+      default:
+        return true
+    }
+  }
+
+  const concerns = [
+    'Academic Performance', 'Time Management', 'Financial Stress',
+    'Career Confusion', 'Social Anxiety', 'Relationship Issues',
+    'Family Pressure', 'Mental Health', 'Physical Health'
+  ]
+  
+  const supportOptions = [
+    'Academic Counseling', 'Career Guidance', 'Mental Health Support',
+    'Study Groups', 'Stress Management', 'Time Management Skills'
+  ]
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ duration: 0.3 }}
+      className="card"
+    >
+      {/* Progress Indicator */}
+      <div className="mb-6">
+        <div className="flex justify-between items-center mb-2">
+          <span className="text-sm font-semibold text-gray-600">Step {currentStep} of 5</span>
+          <span className="text-xs text-gray-500">{Math.round((currentStep / 5) * 100)}% Complete</span>
+        </div>
+        <div className="w-full bg-gray-200 rounded-full h-2">
+          <motion.div
+            initial={{ width: 0 }}
+            animate={{ width: `${(currentStep / 5) * 100}%` }}
+            transition={{ duration: 0.3 }}
+            className="h-full bg-gradient-to-r from-blue-500 to-purple-600 rounded-full"
+          />
+        </div>
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-6">
+        {/* Feedback Text */}
+        <div>
+          <label className="flex items-center gap-2 text-gray-700 font-semibold mb-3">
+            <MessageSquare className="w-5 h-5 text-blue-500" />
+            How are you feeling about your studies, career, or college life?
+          </label>
+          
+          <textarea
+            value={formData.text}
+            onChange={handleTextChange}
+            placeholder="Share your thoughts, feelings, concerns, or achievements here... Be honest and open. This is a safe space."
+            className="textarea-field"
+            rows={8}
+            disabled={isLoading}
+            maxLength={5000}
+          />
+          
+          <div className="flex justify-between items-center mt-2">
+            <p className="text-xs text-gray-500">
+              {charCount < 10 ? (
+                <span className="text-orange-500">Minimum 10 characters required</span>
+              ) : (
+                <span className="text-green-500">✓ Looking good!</span>
+              )}
+            </p>
+            <p className="text-xs text-gray-400">{charCount} / 5000</p>
+          </div>
+        </div>
+
+        {/* Example Prompts */}
+        <div className="bg-blue-50 rounded-xl p-4 border border-blue-100">
+          <p className="text-sm font-semibold text-blue-900 mb-2">💡 Need inspiration? Try these examples:</p>
+          <div className="space-y-2">
+            {examplePrompts.map((prompt, index) => (
+              <button
+                key={index}
+                type="button"
+                onClick={() => fillExample(prompt)}
+                className="text-left text-xs text-blue-700 hover:text-blue-900 hover:bg-blue-100 px-3 py-2 rounded-lg transition-colors w-full"
+                disabled={isLoading}
+              >
+                "{prompt}"
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Interests */}
+        <div>
+          <label className="flex items-center gap-2 text-gray-700 font-semibold mb-3">
+            <Sparkles className="w-5 h-5 text-purple-500" />
+            Your Interests (Optional)
+          </label>
+          
+          <input
+            type="text"
+            value={formData.interests}
+            onChange={(e) => setFormData({ ...formData, interests: e.target.value })}
+            placeholder="e.g., coding, design, music, data science, business..."
+            className="input-field"
+            disabled={isLoading}
+            maxLength={500}
+          />
+          
+          <p className="text-xs text-gray-500 mt-2">
+            Help us provide better career guidance by sharing your interests (comma-separated)
+          </p>
+        </div>
+
+        {/* Error Message */}
+        {error && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="bg-red-50 border border-red-200 rounded-xl p-4 text-red-700 text-sm"
+          >
+            <strong>Error:</strong> {error}
+          </motion.div>
+        )}
+
+        {/* Submit Button */}
+        <button
+          type="submit"
+          disabled={isLoading || formData.text.trim().length < 10}
+          className="btn-primary w-full flex items-center justify-center gap-2"
+        >
+          {isLoading ? (
+            <>
+              <Loader2 className="w-5 h-5 animate-spin" />
+              Analyzing your feedback...
+            </>
+          ) : (
+            <>
+              <Send className="w-5 h-5" />
+              Get AI-Powered Insights
+            </>
+          )}
+        </button>
+
+        <p className="text-center text-xs text-gray-500">
+          Your feedback is analyzed securely and confidentially
+        </p>
+      </form>
+    </motion.div>
+  )
+}
+
+export default FeedbackForm
