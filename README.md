@@ -9,7 +9,7 @@ A comprehensive full-stack AI-powered application that analyzes student feedback
 
 ## 🌟 Features
 
-### Core Functionality
+
 - **Sentiment Analysis**: Detects positive, negative, or neutral sentiment using DistilBERT
 - **Emotion Detection**: Identifies 28 different emotions (joy, anxiety, sadness, etc.)
 - **Mental Health Risk Assessment**: Predicts low/medium/high risk levels using ML
